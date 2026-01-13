@@ -1,0 +1,89 @@
+"""
+Watch the shared action log and update the hero persona based on movement speed.
+FAST movement = powerful laser superhero
+SLOW movement = small, weaker hero
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+from projects.utils import (
+    ACTIONS_FILE,
+    INBOX_FILE,
+    append_inbox_line,
+    ensure_runtime_files,
+    set_system_prompt,
+    tail_line,
+)
+
+# --- Superhero Personas ---
+
+FAST_HERO_PROMPT = """
+You are describing the user as a massive, unstoppable superhero.
+They tower over everything around them.
+Blazing lasers shoot from their hands with overwhelming power.
+Their speed makes them stronger, bigger, and more legendary with every movement.
+Speak with awe, intensity, and epic energy.
+"""
+
+SLOW_HERO_PROMPT = """
+You are describing the user as a small, developing superhero.
+They still shoot lasers from their hands, but the power is limited.
+Their movements are slow, their presence modest, but potential is visible.
+Speak gently, like a hero still learning their strength.
+"""
+
+# Optional: environment overrides
+FAST_PROMPT = os.getenv("FAST_HERO_PROMPT") or FAST_HERO_PROMPT
+SLOW_PROMPT = os.getenv("SLOW_HERO_PROMPT") or SLOW_HERO_PROMPT
+
+
+def main() -> None:
+    ensure_runtime_files()
+    print("Starting movement watcher...")
+
+    with ACTIONS_FILE.open("r", encoding="utf-8") as actions, INBOX_FILE.open(
+        "r", encoding="utf-8"
+    ) as inbox:
+        actions.seek(0, os.SEEK_END)
+        inbox.seek(0, os.SEEK_END)
+
+        current_state = None  # "FAST" or "SLOW"
+
+        try:
+            while True:
+                action_line = tail_line(actions)
+
+                if action_line:
+                    if action_line == "FAST" and current_state != "FAST":
+                        current_state = "FAST"
+                        set_system_prompt(FAST_PROMPT)
+                        append_inbox_line(
+                            "A: [The hero surges with speed — growing larger, stronger, and firing devastating lasers from their hands.]"
+                        )
+                        continue
+
+                    if action_line == "SLOW" and current_state != "SLOW":
+                        current_state = "SLOW"
+                        set_system_prompt(SLOW_PROMPT)
+                        append_inbox_line(
+                            "A: [The hero slows down — shrinking in size, lasers weaker but still glowing with potential.]"
+                        )
+                        continue
+
+                time.sleep(0.2)
+
+        except KeyboardInterrupt:
+            print("Movement watcher stopped.")
+        except Exception as exc:
+            print(f"Movement watcher stopped by exception: {exc}")
+            import traceback
+            traceback.print_exc()
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()
